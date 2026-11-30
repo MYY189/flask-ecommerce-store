@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{{ store_name }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body{% block body_attrs %}{% endblock %}>
+
+  <div class="topbar">
+    <div class="container">
+      <span class="topbar-note">Cash on Delivery available nationwide</span>
+      <span class="topbar-note">{{ store_name }} — everyday shopping, sorted.</span>
+    </div>
+  </div>
+
+  <header class="navbar">
+    <div class="container">
+      <a href="{{ url_for('main.home') }}" class="brand">{{ icon('shopping-bag', 22, 'icon brand-icon') }}MYY<span>SHOP</span></a>
+
+      <form class="nav-search" action="{{ url_for('main.shop') }}" method="get">
+        <input type="text" name="q" placeholder="Search products..." value="{{ request.args.get('q', '') }}">
+        <button type="submit" aria-label="Search">{{ icon('search', 18) }}</button>
+      </form>
+
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="nav-links">
+        {{ icon('menu', 22) }}
+      </button>
+
+      <nav class="nav-links" id="nav-links">
+        <button type="button" class="nav-close" id="nav-close" aria-label="Close menu">{{ icon('x', 20) }}</button>
+        <a class="nav-link" href="{{ url_for('main.shop') }}">{{ icon('tag', 16) }}Shop</a>
+        {% if current_user.is_authenticated %}
+          <a class="nav-link nav-icon-only" href="{{ url_for('cart.view_cart') }}" aria-label="Cart">
+            {{ icon('cart', 18) }}<span class="nav-link-text">Cart</span>
+            {% if cart_count %}<span class="nav-badge">{{ cart_count }}</span>{% endif %}
+          </a>
+          <a class="nav-link nav-icon-only" href="{{ url_for('wishlist.view_wishlist') }}" aria-label="Wishlist">
+            {{ icon('heart', 18) }}<span class="nav-link-text">Wishlist</span>
+          </a>
+
+          <div class="nav-profile" id="nav-profile">
+            <button type="button" class="nav-profile-btn" id="nav-profile-btn" aria-haspopup="true" aria-expanded="false">
+              {{ icon('user', 17) }}
+              <span>{{ current_user.name.split(' ')[0] }}</span>
+              {{ icon('chevron-down', 14, 'icon nav-profile-chevron') }}
+            </button>
+            <div class="nav-profile-menu" id="nav-profile-menu">
+              <a href="{{ url_for('main.account') }}">{{ icon('user', 15) }}My account</a>
+              <a href="{{ url_for('orders.order_list') }}">{{ icon('package', 15) }}My orders</a>
+              <a href="{{ url_for('main.edit_profile') }}">{{ icon('edit', 15) }}Edit profile</a>
+              <a href="{{ url_for('main.change_password') }}">{{ icon('shield', 15) }}Change password</a>
+              {% if current_user.is_admin %}
+                <div class="nav-profile-divider"></div>
+                <a href="{{ url_for('admin.dashboard') }}">{{ icon('grid', 15) }}Admin dashboard</a>
+              {% endif %}
+              <div class="nav-profile-divider"></div>
+              <a href="{{ url_for('auth.logout') }}">{{ icon('log-out', 15) }}Sign out</a>
+            </div>
+          </div>
+        {% else %}
+          <a class="nav-link" href="{{ url_for('auth.login') }}">{{ icon('user', 16) }}Sign in</a>
+          <a class="nav-link btn btn-primary btn-small" href="{{ url_for('auth.register') }}">{{ icon('user-plus', 16) }}Create account</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <div class="nav-backdrop" id="nav-backdrop"></div>
+
+  <div class="category-strip">
+    <div class="container">
+      <a href="{{ url_for('main.shop') }}">{{ icon('layers', 14) }}All products</a>
+      {% for cat in nav_categories() %}
+        <a href="{{ url_for('main.shop', category=cat.slug) }}">{{ icon('tag', 14) }}{{ cat.name }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="alert-backdrop" id="alert-backdrop">
+        <div class="alert-card" role="alertdialog" aria-modal="true">
+          {% for category, message in messages %}
+            {% set cat = category if category in ['success', 'error', 'info'] else 'info' %}
+            <div class="alert-row">
+              <div class="alert-icon alert-icon-{{ cat }}">
+                {{ icon('check-circle' if cat == 'success' else 'x-circle' if cat == 'error' else 'shield', 22) }}
+              </div>
+              <div class="alert-body">
+                <div class="alert-type">{{ 'Success' if cat == 'success' else 'Error' if cat == 'error' else 'Notice' }}</div>
+                <p class="alert-message">{{ message }}</p>
+              </div>
+            </div>
+          {% endfor %}
+          <button type="button" class="btn btn-primary btn-block" id="alert-ok-btn">{{ icon('check-circle', 16) }}OK</button>
+        </div>
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>
+    <div class="container">
+      <span>&copy; {{ now_year() }} {{ store_name }}. Built to grow, phase by phase.</span>
+      <span style="display:inline-flex; align-items:center; gap:6px;">{{ icon('truck', 15) }}Cash on Delivery · Free shipping over {{ currency }}{{ '{:,.0f}'.format(free_shipping_threshold()) }}</span>
+    </div>
+  </footer>
+
+  <button type="button" class="ai-fab" id="ai-fab" aria-label="Ask the shopping assistant">
+    {{ icon('sparkles', 22, 'icon icon-fill') }}
+  </button>
+
+  <div class="ai-panel" id="ai-panel" aria-hidden="true">
+    <div class="ai-panel-header">
+      <span>{{ icon('sparkles', 16, 'icon icon-fill') }}MYY SHOP Assistant</span>
+      <button type="button" class="ai-close" id="ai-close" aria-label="Close chat">{{ icon('x', 16) }}</button>
+    </div>
+    <div class="ai-messages" id="ai-messages">
+      <div class="ai-msg ai-msg-bot">Hi! Ask me about this store, or about whichever product you're viewing.</div>
+    </div>
+    <form class="ai-input-row" id="ai-form">
+      <input type="text" id="ai-input" placeholder="Ask a question..." autocomplete="off" maxlength="500">
+      <button type="submit" class="ai-send" id="ai-send" aria-label="Send">{{ icon('send', 16) }}</button>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      var toggle = document.getElementById('nav-toggle');
+      var links = document.getElementById('nav-links');
+      var backdrop = document.getElementById('nav-backdrop');
+      var closeBtn = document.getElementById('nav-close');
+      if (!toggle || !links) return;
+
+      function closeMenu() {
+        links.classList.remove('open');
+        backdrop.classList.remove('open');
+        toggle.setAttribute('aria-expanded', 'false');
+        document.body.classList.remove('nav-locked');
+      }
+      function toggleMenu() {
+        var isOpen = links.classList.toggle('open');
+        backdrop.classList.toggle('open', isOpen);
+        toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        document.body.classList.toggle('nav-locked', isOpen);
+      }
+
+      toggle.addEventListener('click', toggleMenu);
+      backdrop.addEventListener('click', closeMenu);
+      if (closeBtn) closeBtn.addEventListener('click', closeMenu);
+      links.querySelectorAll('a').forEach(function (a) {
+        a.addEventListener('click', closeMenu);
+      });
+      window.addEventListener('resize', function () {
+        if (window.innerWidth > 900) closeMenu();
+      });
+    })();
+
+    // Profile dropdown
+    (function () {
+      var profile = document.getElementById('nav-profile');
+      var btn = document.getElementById('nav-profile-btn');
+      if (!profile || !btn) return;
+
+      function closeProfile() {
+        profile.classList.remove('open');
+        btn.setAttribute('aria-expanded', 'false');
+      }
+      function toggleProfile(e) {
+        e.stopPropagation();
+        var isOpen = profile.classList.toggle('open');
+        btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      }
+
+      btn.addEventListener('click', toggleProfile);
+      document.addEventListener('click', function (e) {
+        if (!profile.contains(e.target)) closeProfile();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeProfile();
+      });
+    })();
+
+    // Alert card (replaces plain flash banners)
+    (function () {
+      var backdrop = document.getElementById('alert-backdrop');
+      var okBtn = document.getElementById('alert-ok-btn');
+      if (!backdrop || !okBtn) return;
+
+      function closeAlert() {
+        backdrop.classList.add('closing');
+        setTimeout(function () {
+          if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+        }, 150);
+      }
+
+      okBtn.addEventListener('click', closeAlert);
+      backdrop.addEventListener('click', function (e) {
+        if (e.target === backdrop) closeAlert();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeAlert();
+      });
+      okBtn.focus();
+    })();
+
+    // Live password requirements checklist
+    (function () {
+      var lists = document.querySelectorAll('.pw-requirements[data-target]');
+      lists.forEach(function (list) {
+        var input = document.getElementById(list.getAttribute('data-target'));
+        if (!input) return;
+
+        function update() {
+          var value = input.value || '';
+          var checks = {
+            length: value.length >= 8,
+            lower: /[a-z]/.test(value),
+            upper: /[A-Z]/.test(value),
+            number: /[0-9]/.test(value),
+            symbol: /[^A-Za-z0-9]/.test(value)
+          };
+          list.querySelectorAll('li[data-rule]').forEach(function (li) {
+            var rule = li.getAttribute('data-rule');
+            li.classList.toggle('met', !!checks[rule]);
+          });
+        }
+
+        input.addEventListener('input', update);
+        update();
+      });
+    })();
+
+    // AI shopping assistant widget
+    (function () {
+      var fab = document.getElementById('ai-fab');
+      var panel = document.getElementById('ai-panel');
+      var closeBtn = document.getElementById('ai-close');
+      var form = document.getElementById('ai-form');
+      var input = document.getElementById('ai-input');
+      var sendBtn = document.getElementById('ai-send');
+      var messagesEl = document.getElementById('ai-messages');
+      if (!fab || !panel || !form) return;
+
+      var history = [];
+      var productSlug = document.body.getAttribute('data-product-slug') || null;
+      var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      var csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+
+      function togglePanel(open) {
+        panel.classList.toggle('open', open);
+        panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+        if (open) input.focus();
+      }
+
+      fab.addEventListener('click', function () {
+        togglePanel(!panel.classList.contains('open'));
+      });
+      closeBtn.addEventListener('click', function () { togglePanel(false); });
+
+      function addMessage(role, text) {
+        var div = document.createElement('div');
+        div.className = 'ai-msg ' + (role === 'user' ? 'ai-msg-user' : 'ai-msg-bot');
+        div.textContent = text;
+        messagesEl.appendChild(div);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+        return div;
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var question = input.value.trim();
+        if (!question) return;
+
+        addMessage('user', question);
+        history.push({ role: 'user', content: question });
+        input.value = '';
+        input.disabled = true;
+        sendBtn.disabled = true;
+
+        var typing = addMessage('bot', 'Thinking…');
+        typing.classList.add('ai-msg-typing');
+
+        fetch('/ai/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+          body: JSON.stringify({
+            message: question,
+            history: history.slice(-8),
+            product_slug: productSlug
+          })
+        })
+          .then(function (res) {
+            return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+          })
+          .then(function (result) {
+            typing.remove();
+            if (result.ok && result.data.answer) {
+              addMessage('bot', result.data.answer);
+              history.push({ role: 'assistant', content: result.data.answer });
+            } else {
+              addMessage('bot', (result.data && result.data.error) || 'Sorry, something went wrong.');
+            }
+          })
+          .catch(function () {
+            typing.remove();
+            addMessage('bot', "Sorry, I couldn't reach the assistant. Please try again.");
+          })
+          .finally(function () {
+            input.disabled = false;
+            sendBtn.disabled = false;
+            input.focus();
+          });
+      });
+    })();
+  </script>
+
+</body>
+</html>
